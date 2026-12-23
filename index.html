@@ -34,18 +34,37 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 #edit+h2+.row{flex-wrap:wrap}.row{display:flex;gap:.5rem;align-items:center;margin:.5rem 0}#edit .row{flex-wrap:wrap}.grow{flex:1}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(28rem,94vw);max-height:85vh}
 #hits button{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;margin-bottom:.35rem}
+/* Glas-Design */
+body{min-height:100vh;background:linear-gradient(180deg,#7a2ee6 0,#4b3fd0 16rem,#1d1550 34rem,#05040c 100%) fixed #05040c}
+.game,#months button,#hits button,.song,input,button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+.game,.song{border:1px solid rgba(255,255,255,.16);border-radius:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+button{border-radius:999px}#months button,#hits button{border-radius:18px}.mut{color:#cbc6e6}a{color:#c9bfff}
+#seg i{background:rgba(255,255,255,.18)}#seg i.on{background:#fff}
+.big{font-size:4rem}
+dialog{background:rgba(30,22,70,.88);border-radius:28px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+main{padding-bottom:calc(11rem + env(safe-area-inset-bottom,0px))}
+nav{left:.75rem;right:.75rem;bottom:calc(1.1rem + env(safe-area-inset-bottom,0px));max-width:30rem;margin:auto;padding:.35rem;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(22,16,48,.65);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+nav button{background:none;border-radius:999px;padding:.5rem 0;font-size:.7rem;line-height:1.3;min-height:3.8rem}
+nav button b{display:block;font-size:1.4rem;line-height:1.3}
+nav button[aria-current]{background:rgba(255,255,255,.14);color:#fff}
+#plus{bottom:calc(6.8rem + env(safe-area-inset-bottom,0px));background:#fff;color:#1d1550}
+summary{cursor:pointer;display:flex;gap:.8rem;align-items:center}.song{padding:.6rem;margin-bottom:.7rem}
+button,.game{transition:transform .15s,background .2s}button:active,.game:active{transform:scale(.96)}
+section{animation:in .3s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){section{animation:none}button,.game{transition:none}}
 </style>
 </head>
 <body>
 <main>
 <h1 class="center" id="title"></h1>
 <section id="v-month"><div class="center"><div class="mut">Übrige Zeit</div><div class="big" id="rest"></div><div class="mut" id="sum"></div></div><div id="seg" aria-hidden="true"></div><div id="list"></div></section>
+<section id="v-music"><p class="mut center">Tippe auf ein Spiel für die Songtitel. Titel können spoilern.</p><div id="songs"></div></section>
 <section id="v-cal"><div class="row"><button id="prev" aria-label="Jahr zurück">‹</button><h2 class="grow center" id="year"></h2><button id="next" aria-label="Jahr vor">›</button></div><div id="months"></div></section>
 <section id="v-set"><label class="row">Limit <input id="limit" type="number" min="1" style="width:6rem"> Stunden</label><p class="mut">Gilt ab diesem Monat, bis du später ein anderes einstellst.</p><div id="edit"></div><h2>Sicherung</h2><div class="row"><button id="exp">Sichern</button><label>Wiederherstellen <input type="file" id="imp" accept=".json"></label></div></section>
 <p class="mut center" id="status" role="status"></p>
 </main>
 <button id="plus" aria-label="Spiel hinzufügen">+</button>
-<nav><button data-v="month">Aktueller Monat</button><button data-v="cal">Kalender</button><button data-v="set">Einstellungen</button></nav>
+<nav><button data-v="month"><b>◉</b>Aktueller Monat</button><button data-v="music"><b>♫</b>Musik</button><button data-v="cal"><b>▦</b>Kalender</button><button data-v="set"><b>⚙</b>Einstellungen</button></nav>
 <input type="file" id="file" accept="image/*" hidden>
 <dialog id="dlg"><div class="row"><h2 class="grow">Spiel hinzufügen</h2><button id="close" aria-label="Schließen">✕</button></div>
 <div class="row"><input id="name" class="grow" placeholder="Spiel suchen oder eintippen" aria-label="Spiel"></div><div id="hits"></div>
@@ -92,12 +111,24 @@ function pick(file){
    const k=Math.max(150/im.width,200/im.height),w=im.width*k,h=im.height*k;c.getContext("2d").drawImage(im,(150-w)/2,(200-h)/2,w,h);setCover(target,c.toDataURL("image/jpeg",.8))};im.onerror=fail;im.src=f.result};
  f.onerror=fail;f.readAsDataURL(file)}
 function pic(p,n,small){const u=ART[n],c=typeof u==="string"&&u.startsWith("data:image/")?u:(BY.get(n)?.i?`https://images.igdb.com/igdb/image/upload/t_cover_big/${BY.get(n).i}.jpg`:null),e=el(c?"img":"div",p,c?null:n[0]);e.className="cover"+(small?" small":"");if(c){e.src=c;e.alt=""}}
+const SONGS=new Map();let jp=0;
+const norm=t=>t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+function itunes(n){return new Promise((ok,no)=>{const cb="it"+(++jp),sc=document.createElement("script");
+ const end=()=>{clearTimeout(to);sc.remove();window[cb]=()=>{}},to=setTimeout(()=>{end();no()},10000);
+ window[cb]=d=>{end();ok([...new Set(d.results.filter(r=>norm(r.collectionName||"").includes(norm(n))).map(r=>r.trackName))].slice(0,5))};
+ sc.onerror=()=>{end();no()};sc.src=`https://itunes.apple.com/search?term=${encodeURIComponent(n+" soundtrack")}&media=music&entity=song&limit=50&country=DE&callback=${cb}`;document.head.append(sc)})}
+function music(out){const box=$("songs");box.replaceChildren();
+ if(!out.length)el("p",box,"In diesem Monat sind noch keine Spiele.").className="mut center";
+ out.forEach(({g})=>{const d=el("details",box);d.className="song";const s=el("summary",d);pic(s,g.n,1);el("strong",s,g.n);const body=el("div",d);
+  d.ontoggle=async()=>{if(!d.open)return;body.textContent="Suche …";try{const t=SONGS.get(g.n)||await itunes(g.n);SONGS.set(g.n,t);body.textContent="";
+    if(!t.length){body.textContent="Kein Soundtrack gefunden.";return}const o=el("ol",body);t.forEach(x=>el("li",o,x))}catch(e){body.textContent="Suche fehlgeschlagen. Bist du online?"}}})}
 function render(){
  const i=idx(Y,m),lim=limitFor(i),{out,over}=plan(i),used=r1(out.reduce((a,x)=>a+x.t,0)),rest=r1(Math.max(0,lim-used));
  $("title").textContent=view==="cal"?"Kalender":FULL[m]+" "+Y;
- for(const v of["month","cal","set"])$("v-"+v).hidden=v!==view;
+ for(const v of["month","music","cal","set"])$("v-"+v).hidden=v!==view;
  $("plus").hidden=view!=="month";
  document.querySelectorAll("nav button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.v===view));
+ if(view==="music")music(out);
  $("rest").textContent=rest+" Std.";
  $("sum").textContent=`${used} von ${lim} Std. verplant`+(over?`, ${over} Std. wandern weiter`:"");
  $("seg").replaceChildren();for(let k=0;k<20;k++){const s=el("i",$("seg"));if(k<Math.ceil(rest/lim*20))s.className="on"}
