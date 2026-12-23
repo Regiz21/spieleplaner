@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spieleplaner</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Ein privater Spieleplaner mit monatlichem Spielzeit-Limit. Man sucht Spiele, trägt die Spielzeit selbst ein und sortiert sie in diesen Monat, später oder durchgespielt. Auch Backlog-Tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap">
+<style>
+:root,:root[data-theme]{--bg:#000;--card:#131317;--ink:#f4f4f6;--mut:#9d9da8;--acc:#8b7bff;--line:#2b2b33;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:calc(1rem + env(safe-area-inset-top,0px)) 1rem calc(9rem + env(safe-area-inset-bottom,0px))}
+h1,h2,.big{font-family:'Chakra Petch',system-ui,sans-serif;margin:.25rem 0}
+h1{font-size:1.2rem}.center{text-align:center}.big{font-size:3.2rem;line-height:1.1}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;min-width:0}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mut{color:var(--mut);font-size:.9rem}a{color:var(--acc)}
+#seg{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;margin:.75rem 0 1.25rem}
+#seg i{height:2.2rem;border-radius:3px;background:var(--line)}#seg i.on{background:var(--acc)}
+.game{display:flex;gap:1rem;align-items:center;background:var(--card);border-radius:14px;padding:.6rem;margin-bottom:.7rem}
+.cover{width:5rem;height:6.7rem;flex:none;object-fit:cover;border-radius:9px;background:var(--line);display:grid;place-items:center;font-size:2rem}
+.small{width:2.2rem;height:3rem;font-size:1rem}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;padding:1rem .25rem;font-size:.9rem}
+nav button[aria-current]{color:var(--acc);font-weight:700}
+#plus{position:fixed;right:1rem;bottom:calc(4.5rem + env(safe-area-inset-bottom,0px));width:3.5rem;height:3.5rem;border-radius:50%;background:var(--acc);color:#000;font-size:2rem;line-height:1;border:0}
+#months{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+#months button{padding:1rem .25rem}#months .on{border-color:var(--acc)}
+#edit+h2+.row{flex-wrap:wrap}.row{display:flex;gap:.5rem;align-items:center;margin:.5rem 0}#edit .row{flex-wrap:wrap}.grow{flex:1}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(28rem,94vw);max-height:85vh}
+#hits button{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;margin-bottom:.35rem}
+</style>
+</head>
+<body>
+<main>
+<h1 class="center" id="title"></h1>
+<section id="v-month"><div class="center"><div class="mut">Übrige Zeit</div><div class="big" id="rest"></div><div class="mut" id="sum"></div></div><div id="seg" aria-hidden="true"></div><div id="list"></div></section>
+<section id="v-cal"><div class="row"><button id="prev" aria-label="Jahr zurück">‹</button><h2 class="grow center" id="year"></h2><button id="next" aria-label="Jahr vor">›</button></div><div id="months"></div></section>
+<section id="v-set"><label class="row">Limit <input id="limit" type="number" min="1" style="width:6rem"> Stunden</label><p class="mut">Gilt ab diesem Monat, bis du später ein anderes einstellst.</p><div id="edit"></div><h2>Sicherung</h2><div class="row"><button id="exp">Sichern</button><label>Wiederherstellen <input type="file" id="imp" accept=".json"></label></div></section>
+<p class="mut center" id="status" role="status"></p>
+</main>
+<button id="plus" aria-label="Spiel hinzufügen">+</button>
+<nav><button data-v="month">Aktueller Monat</button><button data-v="cal">Kalender</button><button data-v="set">Einstellungen</button></nav>
+<input type="file" id="file" accept="image/*" hidden>
+<dialog id="dlg"><div class="row"><h2 class="grow">Spiel hinzufügen</h2><button id="close" aria-label="Schließen">✕</button></div>
+<div class="row"><input id="name" class="grow" placeholder="Spiel suchen oder eintippen" aria-label="Spiel"></div><div id="hits"></div>
+<div class="row"><input id="hours" type="number" min="0.5" step="0.5" placeholder="Stunden" aria-label="Stunden" class="grow"><button id="add">Hinzufügen</button></div>
+<div class="mut" id="msg" role="status"></div><a id="hltb" class="mut" href="https://howlongtobeat.com/" target="_blank" rel="noopener">Auf HowLongToBeat nachschauen</a></dialog>
+<script>
+let DB=[];
+const $=id=>document.getElementById(id);
+const M="Jan Feb März Apr Mai Juni Juli Aug Sep Okt Nov Dez".split(" ");
+const idx=(y,m)=>y*12+m,now=new Date();
+let Y=Math.max(2026,now.getFullYear()),m=now.getMonth();
+let S={v:2,limits:{},games:[]},ref=null,ready=false,dirty=false;
+const el=(t,p,txt)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;p.append(e);return e};
+const r1=x=>Math.round(x*10)/10;
+function up(x){if(x.v===2)return x;const d=idx(2026,11);return{v:2,limits:x.limit&&x.limit!==100?{[d]:x.limit}:{},games:(x.games||[]).map(g=>({n:g.n,h:g.h,m:g.s==="later"?d+1:d}))}}
+try{const x=JSON.parse(localStorage.getItem("sp"));if(x&&x.games)S=up(x)}catch(e){}
+const limitFor=i=>{const k=Object.keys(S.limits).map(Number).filter(k=>k<=i);return k.length?S.limits[Math.max(...k)]:100};
+function plan(target){
+ let queue=[],out=[];
+ const start=Math.min(target,...S.games.map(g=>g.m));
+ for(let i=start;i<=target;i++){
+  queue.push(...S.games.filter(g=>g.m===i).map(g=>({g,rest:g.h})));
+  let free=limitFor(i);out=[];
+  for(const q of queue){const t=Math.min(q.rest,free);if(t>0){out.push({g:q.g,t:r1(t)});free-=t;q.rest=r1(q.rest-t)}}
+  queue=queue.filter(q=>q.rest>0);
+ }
+ return{out,over:r1(queue.reduce((a,q)=>a+q.rest,0))};
+}
+let chain=Promise.resolve();
+function save(){dirty=true;try{localStorage.setItem("sp",JSON.stringify(S))}catch(e){$("status").textContent="Speichern fehlgeschlagen!"}
+ if(ref&&ready)chain=chain.then(()=>ref.set(S)).then(()=>$("status").textContent="Gespeichert.").catch(()=>$("status").textContent="Nur auf diesem Gerät gespeichert.");
+ render()}
+const BY=new Map();DB.forEach(g=>{if(!BY.has(g.n))BY.set(g.n,g)});
+const FULL="Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split(" ");
+let view="month";
+let ART={},base=null,target="";
+try{ART=JSON.parse(localStorage.getItem("spc"))||{}}catch(e){}
+const key=n=>"cover-"+[...n].reduce((a,c)=>(Math.imul(a,31)+c.codePointAt(0))>>>0,7).toString(36);
+function setCover(n,c){ART[n]=c;try{localStorage.setItem("spc",JSON.stringify(ART))}catch(e){}
+ if(base)base.doc(key(n)).set({n,c}).then(()=>$("status").textContent="Cover gespeichert.").catch(()=>$("status").textContent="Cover nur auf diesem Gerät gespeichert.");render()}
+function pick(file){
+ const f=new FileReader(),fail=()=>$("status").textContent="Das Bild konnte nicht gelesen werden. Nimm ein JPG oder PNG.";
+ f.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=150;c.height=200;
+   const k=Math.max(150/im.width,200/im.height),w=im.width*k,h=im.height*k;c.getContext("2d").drawImage(im,(150-w)/2,(200-h)/2,w,h);setCover(target,c.toDataURL("image/jpeg",.8))};im.onerror=fail;im.src=f.result};
+ f.onerror=fail;f.readAsDataURL(file)}
+function pic(p,n,small){const u=ART[n],c=typeof u==="string"&&u.startsWith("data:image/")?u:(BY.get(n)?.i?`https://images.igdb.com/igdb/image/upload/t_cover_big/${BY.get(n).i}.jpg`:null),e=el(c?"img":"div",p,c?null:n[0]);e.className="cover"+(small?" small":"");if(c){e.src=c;e.alt=""}}
+function render(){
+ const i=idx(Y,m),lim=limitFor(i),{out,over}=plan(i),used=r1(out.reduce((a,x)=>a+x.t,0)),rest=r1(Math.max(0,lim-used));
+ $("title").textContent=view==="cal"?"Kalender":FULL[m]+" "+Y;
+ for(const v of["month","cal","set"])$("v-"+v).hidden=v!==view;
+ $("plus").hidden=view!=="month";
+ document.querySelectorAll("nav button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.v===view));
+ $("rest").textContent=rest+" Std.";
+ $("sum").textContent=`${used} von ${lim} Std. verplant`+(over?`, ${over} Std. wandern weiter`:"");
+ $("seg").replaceChildren();for(let k=0;k<20;k++){const s=el("i",$("seg"));if(k<Math.ceil(rest/lim*20))s.className="on"}
+ $("list").replaceChildren();
+ if(!out.length)el("p",$("list"),"Noch keine Spiele. Tippe auf +.").className="mut center";
+ out.forEach(({g,t})=>{const c=el("div",$("list"));c.className="game";pic(c,g.n);const x=el("div",c);el("strong",x,g.n);el("div",x,"Zeit: "+(t<g.h?`${t} von ${g.h} Std.`:`${g.h} Std.`)).className="mut"});
+ $("year").textContent=Y;$("prev").disabled=Y<=2026;$("months").replaceChildren();
+ FULL.forEach((n,k)=>{const b=el("button",$("months"));el("div",b,n);el("div",b,r1(plan(idx(Y,k)).out.reduce((a,x)=>a+x.t,0))+" Std.").className="mut";if(k===m)b.className="on";b.onclick=()=>{m=k;view="month";render()}});
+ if(document.activeElement!==$("limit"))$("limit").value=lim;
+ $("edit").replaceChildren();
+ out.forEach(({g})=>{const r=el("div",$("edit"));r.className="row";pic(r,g.n,1);el("span",r,g.n).className="grow";
+  const h=el("input",r);h.type="number";h.min=0.5;h.step=0.5;h.value=g.h;h.style.width="5rem";h.setAttribute("aria-label","Gesamtstunden "+g.n);h.onchange=()=>{if(+h.value>0)g.h=+h.value;save()};
+  const cv=el("button",r,"Cover ändern");cv.onclick=()=>{target=g.n;$("file").value="";$("file").click()};
+  const d=el("button",r,"✕");d.setAttribute("aria-label",g.n+" entfernen");let sure=false;d.onclick=()=>{if(!sure){sure=true;d.textContent="Löschen?";return}S.games.splice(S.games.indexOf(g),1);save()}});
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;if(view==="month"){Y=Math.max(2026,new Date().getFullYear());m=new Date().getMonth()}render();scrollTo(0,0)});
+$("prev").onclick=()=>{Y--;render()};$("next").onclick=()=>{Y++;render()};
+$("limit").onchange=()=>{S.limits[idx(Y,m)]=Math.max(1,+$("limit").value||100);save()};
+const link=()=>$("hltb").href="https://howlongtobeat.com/?q="+encodeURIComponent($("name").value);
+$("plus").onclick=()=>{$("name").value=$("hours").value=$("msg").textContent="";$("hits").replaceChildren();link();$("dlg").showModal()};
+$("file").onchange=()=>{if($("file").files[0])pick($("file").files[0])};
+$("close").onclick=()=>$("dlg").close();
+$("name").oninput=()=>{link();$("hours").value="";const q=$("name").value.trim().toLowerCase();$("hits").replaceChildren();if(q.length<2)return;
+ DB.filter(g=>g.n.toLowerCase().includes(q)).slice(0,6).forEach(g=>{const b=el("button",$("hits"));pic(b,g.n,1);el("span",b,g.n+(g.h?` (${g.h} Std.)`:""));b.onclick=()=>{$("name").value=g.n;$("hours").value=g.h||"";link();$("hits").replaceChildren()}})};
+$("add").onclick=()=>{const n=$("name").value.trim(),h=+$("hours").value;
+ if(!n||!(h>0)){$("msg").textContent="Bitte Spielname und Stunden eintragen.";return}
+ S.games.push({n,h,m:idx(Y,m)});$("dlg").close();save()};
+render();
+fetch("spiele.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{DB=d;d.forEach(g=>{if(!BY.has(g.n))BY.set(g.n,g)});render()}).catch(()=>$("status").textContent="spiele.json fehlt noch. Spiele kannst du trotzdem eintippen.");
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+navigator.storage?.persist?.();
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({plan:S,art:ART})],{type:"application/json"}));a.download="spieleplaner-sicherung.json";a.click()};
+$("imp").onchange=async()=>{try{const x=JSON.parse(await $("imp").files[0].text());if(!Array.isArray(x.plan.games))throw 0;S=up(x.plan);ART=x.art||{};localStorage.setItem("spc",JSON.stringify(ART));save();$("status").textContent="Wiederhergestellt."}catch(e){$("status").textContent="Diese Datei ist keine gültige Sicherung."}};
+</script>
+</body>
+</html>
