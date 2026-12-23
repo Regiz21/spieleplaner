@@ -2,59 +2,52 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Spieleplaner</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#7a2ee6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spieleplaner">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Ein privater Spieleplaner mit monatlichem Spielzeit-Limit. Man sucht Spiele, trägt die Spielzeit selbst ein und sortiert sie in diesen Monat, später oder durchgespielt. Auch Backlog-Tracker.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap">
 <style>
 :root,:root[data-theme]{--bg:#000;--card:#131317;--ink:#f4f4f6;--mut:#9d9da8;--acc:#8b7bff;--line:#2b2b33;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:30rem;margin:auto;padding:calc(1rem + env(safe-area-inset-top,0px)) 1rem calc(9rem + env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;background:linear-gradient(180deg,#7a2ee6 0,#4b3fd0 16rem,#1d1550 34rem,#05040c 100%) fixed #05040c;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:30rem;margin:auto;padding:calc(1rem + env(safe-area-inset-top,0px)) 1rem calc(11rem + env(safe-area-inset-bottom,0px))}
+main::-webkit-scrollbar{display:none}
 h1,h2,.big{font-family:'Chakra Petch',system-ui,sans-serif;margin:.25rem 0}
-h1{font-size:1.2rem}.center{text-align:center}.big{font-size:3.2rem;line-height:1.1}
-input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;min-width:0}
-button{cursor:pointer}
+h1{font-size:1.2rem}.center{text-align:center}.big{font-size:4rem;line-height:1.1}
+input,button{font:inherit;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:.5rem .7rem;min-width:0}
+input{font-size:16px;-webkit-user-select:text;user-select:text}
+button{cursor:pointer;border-radius:999px;transition:transform .15s,background .2s}
+button:active,.game:active{transform:scale(.96)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.mut{color:var(--mut);font-size:.9rem}a{color:var(--acc)}
+.mut{color:#cbc6e6;font-size:.9rem}a{color:#c9bfff}
 #seg{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;margin:.75rem 0 1.25rem}
-#seg i{height:2.2rem;border-radius:3px;background:var(--line)}#seg i.on{background:var(--acc)}
-.game{display:flex;gap:1rem;align-items:center;background:var(--card);border-radius:14px;padding:.6rem;margin-bottom:.7rem}
+#seg i{height:2.2rem;border-radius:3px;background:rgba(255,255,255,.18)}#seg i.on{background:#fff}
+.game,.song{display:flex;gap:1rem;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:24px;padding:.6rem;margin-bottom:.7rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:transform .15s,background .2s}
+.song{display:block}
 .cover{width:5rem;height:6.7rem;flex:none;object-fit:cover;border-radius:9px;background:var(--line);display:grid;place-items:center;font-size:2rem}
 .small{width:2.2rem;height:3rem;font-size:1rem}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;border:0;border-radius:0;padding:1rem .25rem;font-size:.9rem}
-nav button[aria-current]{color:var(--acc);font-weight:700}
-#plus{position:fixed;right:1rem;bottom:calc(4.5rem + env(safe-area-inset-bottom,0px));width:3.5rem;height:3.5rem;border-radius:50%;background:var(--acc);color:#000;font-size:2rem;line-height:1;border:0}
-#months{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
-#months button{padding:1rem .25rem}#months .on{border-color:var(--acc)}
-#edit+h2+.row{flex-wrap:wrap}.row{display:flex;gap:.5rem;align-items:center;margin:.5rem 0}#edit .row{flex-wrap:wrap}.grow{flex:1}
-dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(28rem,94vw);max-height:85vh}
-#hits button{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;margin-bottom:.35rem}
-/* Glas-Design */
-body{min-height:100vh;background:linear-gradient(180deg,#7a2ee6 0,#4b3fd0 16rem,#1d1550 34rem,#05040c 100%) fixed #05040c}
-.game,#months button,#hits button,.song,input,button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
-.game,.song{border:1px solid rgba(255,255,255,.16);border-radius:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-button{border-radius:999px}#months button,#hits button{border-radius:18px}.mut{color:#cbc6e6}a{color:#c9bfff}
-#seg i{background:rgba(255,255,255,.18)}#seg i.on{background:#fff}
-.big{font-size:4rem}
-dialog{background:rgba(30,22,70,.88);border-radius:28px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
-main{padding-bottom:calc(11rem + env(safe-area-inset-bottom,0px))}
-nav{left:.75rem;right:.75rem;bottom:calc(1.1rem + env(safe-area-inset-bottom,0px));max-width:30rem;margin:auto;padding:.35rem;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(22,16,48,.65);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
-nav button{background:none;border-radius:999px;padding:.5rem 0;font-size:.7rem;line-height:1.3;min-height:3.8rem}
+nav{position:fixed;left:.75rem;right:.75rem;bottom:calc(1.1rem + env(safe-area-inset-bottom,0px));max-width:30rem;margin:auto;display:flex;padding:.35rem;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(22,16,48,.65);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+nav button{flex:1;border:0;background:none;border-radius:999px;padding:.5rem 0;font-size:.7rem;line-height:1.3;min-height:3.8rem}
 nav button b{display:block;font-size:1.4rem;line-height:1.3}
-nav button[aria-current]{background:rgba(255,255,255,.14);color:#fff}
-#plus{bottom:calc(6.8rem + env(safe-area-inset-bottom,0px));background:#fff;color:#1d1550}
-summary{cursor:pointer;display:flex;gap:.8rem;align-items:center}.song{padding:.6rem;margin-bottom:.7rem}
-button,.game{transition:transform .15s,background .2s}button:active,.game:active{transform:scale(.96)}
+nav button[aria-current]{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+#plus{position:fixed;right:1rem;bottom:calc(6.8rem + env(safe-area-inset-bottom,0px));width:3.5rem;height:3.5rem;border-radius:50%;background:#fff;color:#1d1550;font-size:2rem;line-height:1;border:0}
+#months{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+#months button{padding:1rem .25rem;border-radius:18px}#months .on{border-color:var(--acc)}
+#edit+h2+.row{flex-wrap:wrap}.row{display:flex;gap:.5rem;align-items:center;margin:.5rem 0}#edit .row{flex-wrap:wrap}.grow{flex:1}
+dialog{background:rgba(30,22,70,.88);color:var(--ink);border:1px solid rgba(255,255,255,.16);border-radius:28px;width:min(28rem,94vw);max-height:85dvh;overflow-y:auto;scrollbar-width:none;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+dialog::-webkit-scrollbar{display:none}
+#hits button{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;margin-bottom:.35rem;border-radius:18px}
+summary{cursor:pointer;display:flex;gap:.8rem;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
 section{animation:in .3s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){section{animation:none}button,.game{transition:none}}
-html,body{overscroll-behavior:none}
-body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-input{-webkit-user-select:text;user-select:text}
 </style>
 </head>
 <body>
@@ -139,7 +132,7 @@ function render(){
  if(!out.length)el("p",$("list"),"Noch keine Spiele. Tippe auf +.").className="mut center";
  out.forEach(({g,t})=>{const c=el("div",$("list"));c.className="game";pic(c,g.n);const x=el("div",c);el("strong",x,g.n);el("div",x,"Zeit: "+(t<g.h?`${t} von ${g.h} Std.`:`${g.h} Std.`)).className="mut"});
  $("year").textContent=Y;$("prev").disabled=Y<=2026;$("months").replaceChildren();
- FULL.forEach((n,k)=>{const b=el("button",$("months"));el("div",b,n);el("div",b,r1(plan(idx(Y,k)).out.reduce((a,x)=>a+x.t,0))+" Std.").className="mut";if(k===m)b.className="on";b.onclick=()=>{m=k;view="month";render()}});
+ FULL.forEach((n,k)=>{const b=el("button",$("months"));el("div",b,n);el("div",b,r1(plan(idx(Y,k)).out.reduce((a,x)=>a+x.t,0))+" Std.").className="mut";if(k===m)b.className="on";b.onclick=()=>{m=k;view="month";render();document.querySelector("main").scrollTo(0,0)}});
  if(document.activeElement!==$("limit"))$("limit").value=lim;
  $("edit").replaceChildren();
  out.forEach(({g})=>{const r=el("div",$("edit"));r.className="row";pic(r,g.n,1);el("span",r,g.n).className="grow";
@@ -147,7 +140,7 @@ function render(){
   const cv=el("button",r,"Cover ändern");cv.onclick=()=>{target=g.n;$("file").value="";$("file").click()};
   const d=el("button",r,"✕");d.setAttribute("aria-label",g.n+" entfernen");let sure=false;d.onclick=()=>{if(!sure){sure=true;d.textContent="Löschen?";return}S.games.splice(S.games.indexOf(g),1);save()}});
 }
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;if(view==="month"){Y=Math.max(2026,new Date().getFullYear());m=new Date().getMonth()}render();scrollTo(0,0)});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;if(view==="month"){Y=Math.max(2026,new Date().getFullYear());m=new Date().getMonth()}render();document.querySelector("main").scrollTo(0,0)});
 $("prev").onclick=()=>{Y--;render()};$("next").onclick=()=>{Y++;render()};
 $("limit").onchange=()=>{S.limits[idx(Y,m)]=Math.max(1,+$("limit").value||100);save()};
 const link=()=>$("hltb").href="https://howlongtobeat.com/?q="+encodeURIComponent($("name").value);
@@ -165,6 +158,7 @@ if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 navigator.storage?.persist?.();
 $("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({plan:S,art:ART})],{type:"application/json"}));a.download="spieleplaner-sicherung.json";a.click()};
 $("imp").onchange=async()=>{try{const x=JSON.parse(await $("imp").files[0].text());if(!Array.isArray(x.plan.games))throw 0;S=up(x.plan);ART=x.art||{};localStorage.setItem("spc",JSON.stringify(ART));save();$("status").textContent="Wiederhergestellt."}catch(e){$("status").textContent="Diese Datei ist keine gültige Sicherung."}};
+document.addEventListener("gesturestart",e=>e.preventDefault());
 </script>
 </body>
 </html>
