@@ -52,6 +52,9 @@ summary{cursor:pointer;display:flex;gap:.8rem;align-items:center}.song{padding:.
 button,.game{transition:transform .15s,background .2s}button:active,.game:active{transform:scale(.96)}
 section{animation:in .3s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){section{animation:none}button,.game{transition:none}}
+html,body{overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
 </style>
 </head>
 <body>
